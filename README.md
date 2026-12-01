@@ -1,6 +1,6 @@
 # Proyecto Final HPA III - Sistema Financiero
 
-**Estudiante:** Christian Arce
+**Estudiante:** Christian Arce y Johandry Gonzales
 **Universidad Tecnológica de Panamá**
 **Materia:** Herramientas de Programación Aplicada III
 
