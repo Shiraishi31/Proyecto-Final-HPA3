@@ -1,0 +1,200 @@
+@model InformesVM
+@{
+    string F(long centavos) => Dinero.Formatear(centavos, true);
+    var periodo = Model.Periodo;
+    var estado = Model.Integridad?.Estado;
+    var cierre = Model.Integridad?.Cierre;
+    var (estadoTitulo, estadoTexto) = estado switch
+    {
+        "VALIDO" => ("Autorizado", $"Firmado por {cierre!.AutorizadoPorNombre} el {Ayudas.FechaHora(cierre.FechaAutorizacion)}."),
+        "ALTERADO" => ("Falta por permiso", $"Los datos cambiaron después de la firma del {Ayudas.FechaHora(cierre!.FechaAutorizacion)} ({cierre.AutorizadoPorNombre})."),
+        _ => ("Pendiente de autorización", "Los PDF salen como BORRADOR hasta que firme el Gerente Financiero.")
+    };
+
+    // Línea de firma que va al final de cada informe, como en un documento en papel
+    void PieFirma()
+    {
+        <div class="pie-firma">
+            <div class="pie-firma-bloque estado-@(estado?.ToLowerInvariant())">
+                @Ayudas.FirmaGerente(estado == "VALIDO")
+                <span class="pie-firma-detalle">@(estado == "VALIDO" ? $"{cierre!.AutorizadoPorNombre} · {Ayudas.FechaHora(cierre.FechaAutorizacion)}" : estadoTitulo)</span>
+            </div>
+        </div>
+    }
+
+    void FilasSeccion(SeccionResultados s, string etiqueta)
+    {
+        <tr class="titulo-seccion"><td colspan="2">@s.Titulo</td></tr>
+        foreach (var c in s.Cuentas)
+        {
+            <tr><td class="sangria-1"><code>@c.Codigo</code> @c.Nombre</td><td class="num">@F(c.Monto)</td></tr>
+        }
+        if (s.Cuentas.Count == 0)
+        {
+            <tr><td class="sangria-1 texto-suave">Sin movimientos</td><td class="num texto-suave">0.00</td></tr>
+        }
+        <tr class="subtotal"><td>@etiqueta</td><td class="num">@F(s.Total)</td></tr>
+    }
+}
+<section class="tarjeta" style="margin-bottom:1.25rem;">
+    <form class="filtros" method="get" asp-action="Index" style="border-bottom:0;border-radius:var(--radio);">
+        <div class="campo" style="min-width:260px;">
+            <label for="periodo">Período</label>
+            <select class="control" id="periodo" name="periodo" onchange="this.form.submit()">
+                @foreach (var p in Model.Periodos)
+                {
+                    <option value="@p.Id" selected="@(periodo?.Id == p.Id)">@p.Nombre (@Ayudas.Fecha(p.FechaInicio) – @Ayudas.Fecha(p.FechaFin))</option>
+                }
+            </select>
+        </div>
+        <noscript><button class="btn btn-secundario" type="submit">Ver</button></noscript>
+        @if (periodo != null)
+        {
+            <div class="estado-firma estado-@(estado?.ToLowerInvariant())">
+                <span class="estado-firma-punto" aria-hidden="true"></span>
+                <div>
+                    <strong>Firma del Gerente: @estadoTitulo</strong>
+                    <span>@estadoTexto
+                        @if (Auth.Puede("cierre")) { <a asp-controller="Cierre" asp-action="Detalle" asp-route-id="@periodo.Id">Ver verificación</a> }</span>
+                </div>
+            </div>
+        }
+    </form>
+</section>
+
+@if (periodo == null)
+{
+    <div class="tarjeta"><div class="vacio">@Ayudas.Icono("calendario")<p>No hay períodos. Créelos en <a asp-controller="Cierre" asp-action="Index">Cierre y firma</a>.</p></div></div>
+}
+else
+{
+    var diario = Model.Diario!;
+    var resultados = Model.Resultados!;
+    var balance = Model.Balance!;
+    <section class="tarjeta" data-pestanas>
+        <div class="pestanas" role="tablist">
+            <button class="pestana activa" type="button" data-pestana="diario">Diario General</button>
+            <button class="pestana" type="button" data-pestana="resultados">Estado de Resultados</button>
+            <button class="pestana" type="button" data-pestana="balance">Balance General</button>
+        </div>
+
+        <!-- ================= DIARIO GENERAL ================= -->
+        <div class="panel-pestana activo" data-panel="diario">
+            <div class="tarjeta-cabecera" style="border-bottom:0;">
+                <div class="informe-encabezado" style="text-align:left;padding:0;">
+                    <h3>Diario General</h3>
+                    <p>Del @Ayudas.Fecha(periodo.FechaInicio) al @Ayudas.Fecha(periodo.FechaFin) · @diario.Registrados asientos registrados, @diario.Anulados anulados</p>
+                </div>
+                <div class="acciones">
+                    <a class="btn btn-primario btn-sm" target="_blank" asp-action="Pdf" asp-route-tipo="DIARIO_GENERAL" asp-route-periodo="@periodo.Id">PDF firmado</a>
+                </div>
+            </div>
+            <div class="tabla-contenedor">
+                <table class="tabla tabla-informe">
+                    <thead><tr><th>Fecha</th><th>N.º</th><th>Cuenta</th><th>Descripción</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead>
+                    <tbody>
+                    @foreach (var a in diario.Asientos)
+                    {
+                        <tr class="asiento-cabecera @(a.Anulado ? "fila-anulada" : "")">
+                            <td>@Ayudas.Fecha(a.Fecha)</td>
+                            <td>@a.Numero</td>
+                            <td colspan="4">@a.Concepto@if (a.Referencia != null) { <span class="texto-suave"> (Ref. @a.Referencia)</span> }
+                                @if (a.Anulado) { <span class="insignia insignia-peligro">Anulado</span> }</td>
+                        </tr>
+                        @foreach (var l in a.Lineas)
+                        {
+                            var haber = l.Haber > 0;
+                            <tr class="@(haber ? "linea-haber" : "") @(a.Anulado ? "fila-anulada" : "")">
+                                <td></td><td></td>
+                                <td><code>@l.Codigo</code> @l.Nombre</td>
+                                <td class="texto-suave">@l.Descripcion</td>
+                                <td class="num">@(haber ? "" : Ayudas.Monto(l.Debe))</td>
+                                <td class="num">@(haber ? Ayudas.Monto(l.Haber) : "")</td>
+                            </tr>
+                        }
+                    }
+                    @if (diario.Asientos.Count == 0)
+                    {
+                        <tr><td colspan="6"><div class="vacio"><p>No hay asientos en este período.</p></div></td></tr>
+                    }
+                    </tbody>
+                    <tfoot><tr><td colspan="4">Totales (sin anulados)</td><td class="num">@F(diario.TotalDebe)</td><td class="num">@F(diario.TotalHaber)</td></tr></tfoot>
+                </table>
+            </div>
+            @{ PieFirma(); }
+        </div>
+
+        <!-- ================= ESTADO DE RESULTADOS ================= -->
+        <div class="panel-pestana" data-panel="resultados">
+            <div class="tarjeta-cabecera" style="border-bottom:0;">
+                <div class="informe-encabezado" style="text-align:left;padding:0;">
+                    <h3>Estado de Resultados</h3>
+                    <p>Del @Ayudas.Fecha(periodo.FechaInicio) al @Ayudas.Fecha(periodo.FechaFin) · Solo cuentas de las clases 4, 5, 6 y 7</p>
+                </div>
+                <div class="acciones">
+                    <a class="btn btn-primario btn-sm" target="_blank" asp-action="Pdf" asp-route-tipo="ESTADO_RESULTADOS" asp-route-periodo="@periodo.Id">PDF firmado</a>
+                </div>
+            </div>
+            <table class="tabla tabla-informe">
+                <tbody>
+                @{ FilasSeccion(resultados.Seccion("ingresos"), "Total ingresos"); }
+                @{ FilasSeccion(resultados.Seccion("costos"), "Total costos"); }
+                <tr class="total"><td>Utilidad bruta</td><td class="num">@F(resultados.UtilidadBruta)</td></tr>
+                @{ FilasSeccion(resultados.Seccion("gastos"), "Total gastos de operación"); }
+                <tr class="total"><td>Utilidad de operación</td><td class="num">@F(resultados.UtilidadOperacion)</td></tr>
+                @if (resultados.Seccion("otros_ingresos").Cuentas.Count > 0 || resultados.Seccion("otros_gastos").Cuentas.Count > 0)
+                {
+                    FilasSeccion(resultados.Seccion("otros_ingresos"), "Total otros ingresos");
+                    FilasSeccion(resultados.Seccion("otros_gastos"), "Total otros gastos");
+                    <tr class="total"><td>Otros ingresos (gastos), neto</td><td class="num">@F(resultados.OtrosNeto)</td></tr>
+                }
+                <tr class="gran-total"><td>@(resultados.UtilidadNeta >= 0 ? "UTILIDAD NETA DEL PERÍODO" : "PÉRDIDA NETA DEL PERÍODO")</td><td class="num">B/. @F(resultados.UtilidadNeta)</td></tr>
+                </tbody>
+            </table>
+            @{ PieFirma(); }
+        </div>
+
+        <!-- ================= BALANCE GENERAL ================= -->
+        <div class="panel-pestana" data-panel="balance">
+            <div class="tarjeta-cabecera" style="border-bottom:0;">
+                <div class="informe-encabezado" style="text-align:left;padding:0;">
+                    <h3>Balance General (Estado de Situación)</h3>
+                    <p>Al @Ayudas.Fecha(balance.Corte) · Solo cuentas de las clases 1, 2 y 3 (saldos acumulados)</p>
+                </div>
+                <div class="acciones">
+                    <a class="btn btn-primario btn-sm" target="_blank" asp-action="Pdf" asp-route-tipo="BALANCE_GENERAL" asp-route-periodo="@periodo.Id">PDF firmado</a>
+                </div>
+            </div>
+            <table class="tabla tabla-informe">
+                <tbody>
+                @foreach (var bloque in balance.Bloques)
+                {
+                    <tr class="titulo-seccion"><td colspan="2">@bloque.Titulo</td></tr>
+                    @foreach (var g in bloque.Grupos)
+                    {
+                        <tr class="titulo-grupo"><td>@($"{g.Codigo} {g.Nombre}".Trim())</td><td></td></tr>
+                        @foreach (var c in g.Cuentas)
+                        {
+                            <tr><td class="sangria-1"><code>@c.Codigo</code> @c.Nombre</td><td class="num">@F(c.Monto)</td></tr>
+                        }
+                        <tr class="subtotal"><td class="sangria-1">Subtotal @g.Nombre.ToLowerInvariant()</td><td class="num">@F(g.Total)</td></tr>
+                    }
+                    @if (bloque.Clase == 3)
+                    {
+                        <tr><td class="sangria-1">@(balance.UtilidadEjercicio >= 0 ? "Utilidad" : "Pérdida") del ejercicio <span class="texto-suave">(resultado acumulado de las clases 4 a 7)</span></td><td class="num">@F(balance.UtilidadEjercicio)</td></tr>
+                    }
+                    var total = bloque.Clase switch { 1 => balance.TotalActivo, 2 => balance.TotalPasivo, _ => balance.TotalPatrimonio };
+                    <tr class="total"><td>Total @bloque.Titulo.ToLowerInvariant()</td><td class="num">@F(total)</td></tr>
+                }
+                <tr class="gran-total"><td>TOTAL PASIVO + PATRIMONIO</td><td class="num">B/. @F(balance.TotalPasivoPatrimonio)</td></tr>
+                </tbody>
+            </table>
+            <div class="ecuacion @(balance.Cuadra ? "cumple" : "no-cumple")">
+                @Ayudas.Icono(balance.Cuadra ? "check" : "alerta")
+                Activo (@F(balance.TotalActivo)) = Pasivo (@F(balance.TotalPasivo)) + Patrimonio (@F(balance.TotalPatrimonio))
+                <span style="margin-left:auto;">@(balance.Cuadra ? "Cumple la ecuación contable" : $"No cuadra: diferencia de {F(balance.Diferencia)}")</span>
+            </div>
+            @{ PieFirma(); }
+        </div>
+    </section>
+}

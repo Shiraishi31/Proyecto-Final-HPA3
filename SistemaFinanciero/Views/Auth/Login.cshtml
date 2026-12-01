@@ -1,0 +1,43 @@
+@{
+    Layout = "_LayoutInvitado";
+}
+<div class="login">
+    <section class="login-marca">
+        <h1>@Configuracion.Texto("App:Nombre")</h1>
+        <p>@Configuracion.Texto("App:Empresa") · Diario General, catálogo de cuentas e informes financieros firmados digitalmente.</p>
+        <ul>
+            <li><span>Partida doble validada: cada asiento debe cuadrar.</span></li>
+            <li><span>Estado de Resultados y Balance General en PDF/A.</span></li>
+            <li><span>Cierre autorizado con firma digital del Gerente Financiero.</span></li>
+            <li><span>Bitácora de auditoría inmutable: quién, cuándo y qué cambió.</span></li>
+        </ul>
+    </section>
+    <section class="login-formulario">
+        <h2>Iniciar sesión</h2>
+        <p>Ingrese con su usuario o correo electrónico.</p>
+        <partial name="_Alertas" />
+        <form method="post" asp-controller="Auth" asp-action="Login" autocomplete="on">
+            <div class="campo">
+                <label for="usuario">Usuario o correo</label>
+                <input class="control" type="text" id="usuario" name="usuario" value="@Ayudas.Old("usuario")" required autofocus maxlength="120" autocomplete="username">
+            </div>
+            <div class="campo">
+                <label for="contrasena">Contraseña</label>
+                <input class="control" type="password" id="contrasena" name="contrasena" required maxlength="200" autocomplete="current-password">
+            </div>
+            <button class="btn btn-primario" type="submit">Entrar</button>
+        </form>
+        @if (Configuracion.Booleano("App:Debug"))
+        {
+            <div class="login-demo">
+                <strong>Usuarios de prueba</strong> (se muestran solo en modo desarrollo)
+                <table>
+                    <tr><td>admin</td><td>Admin123*</td><td class="texto-suave">Administrador</td></tr>
+                    <tr><td>gerente</td><td>Gerente123*</td><td class="texto-suave">Gerente Financiero</td></tr>
+                    <tr><td>contador</td><td>Contador123*</td><td class="texto-suave">Contador</td></tr>
+                    <tr><td>auditor</td><td>Auditor123*</td><td class="texto-suave">Auditor</td></tr>
+                </table>
+            </div>
+        }
+    </section>
+</div>

@@ -1,0 +1,76 @@
+@model UsuarioFormVM
+@{
+    var u = Model.Usuario;
+    var editando = u != null;
+    // Si el formulario volvió con errores, se muestran los datos que escribió el usuario
+    string Valor(string campo, string? actual) => Ayudas.HayOld ? Ayudas.Old(campo) : actual ?? "";
+    var rolesMarcados = Ayudas.HayOld
+        ? Ayudas.OldLista("roles").Select(r => int.TryParse(r, out var n) ? n : 0).ToList()
+        : u?.RolesIds ?? new List<int>();
+    var activo = Ayudas.HayOld ? Ayudas.Old("activo") == "1" : u?.Activo ?? true;
+}
+<form method="post" asp-action="@(editando ? "Actualizar" : "Guardar")" asp-route-id="@u?.Id" novalidate>
+    <div class="rejilla rejilla-lateral">
+        <section class="tarjeta">
+            <div class="tarjeta-cabecera"><div><h2>Datos del usuario</h2><p>Los campos con <span class="texto-peligro">*</span> son obligatorios.</p></div></div>
+            <div class="tarjeta-cuerpo">
+                <div class="formulario">
+                    <div class="campo col-6">
+                        <label for="nombre">Nombre <span class="requerido">*</span></label>
+                        <input class="control@(Ayudas.TieneError("nombre"))" id="nombre" name="nombre" value="@Valor("nombre", u?.Nombre)" maxlength="80" required>
+                        @Ayudas.ErrorCampo("nombre")
+                    </div>
+                    <div class="campo col-6">
+                        <label for="apellido">Apellido <span class="requerido">*</span></label>
+                        <input class="control@(Ayudas.TieneError("apellido"))" id="apellido" name="apellido" value="@Valor("apellido", u?.Apellido)" maxlength="80" required>
+                        @Ayudas.ErrorCampo("apellido")
+                    </div>
+                    <div class="campo col-6">
+                        <label for="usuario">Nombre de usuario <span class="requerido">*</span></label>
+                        <input class="control@(Ayudas.TieneError("usuario"))" id="usuario" name="usuario" value="@Valor("usuario", u?.Login)" maxlength="30" required autocomplete="off">
+                        <span class="ayuda">4 a 30 caracteres: letras, números, punto, guion o guion bajo.</span>
+                        @Ayudas.ErrorCampo("usuario")
+                    </div>
+                    <div class="campo col-6">
+                        <label for="email">Correo electrónico <span class="requerido">*</span></label>
+                        <input class="control@(Ayudas.TieneError("email"))" type="email" id="email" name="email" value="@Valor("email", u?.Email)" maxlength="120" required>
+                        @Ayudas.ErrorCampo("email")
+                    </div>
+                    <div class="campo col-6">
+                        <label for="contrasena">Contraseña @if (!editando) { <span class="requerido">*</span> }</label>
+                        <input class="control@(Ayudas.TieneError("contrasena"))" type="password" id="contrasena" name="contrasena" maxlength="72" autocomplete="new-password">
+                        <span class="ayuda">@(editando ? "Déjela en blanco para conservar la actual. " : "")Mínimo 8 caracteres con mayúscula, minúscula y número.</span>
+                        @Ayudas.ErrorCampo("contrasena")
+                    </div>
+                    <div class="campo col-6">
+                        <label for="confirmar">Confirmar contraseña</label>
+                        <input class="control@(Ayudas.TieneError("confirmar"))" type="password" id="confirmar" name="confirmar" maxlength="72" autocomplete="new-password">
+                        @Ayudas.ErrorCampo("confirmar")
+                    </div>
+                    <div class="campo">
+                        <label class="casilla"><input type="checkbox" name="activo" value="1" checked="@activo"> Usuario activo (puede iniciar sesión)</label>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="tarjeta">
+            <div class="tarjeta-cabecera"><div><h2>Roles <span class="texto-peligro">*</span></h2></div></div>
+            <div class="tarjeta-cuerpo">
+                <div class="opciones-tarjeta" style="grid-template-columns:1fr;">
+                    @foreach (var rol in Model.Roles)
+                    {
+                        <label class="opcion-tarjeta">
+                            <input type="checkbox" name="roles" value="@rol.Id" checked="@rolesMarcados.Contains(rol.Id)">
+                            <div><strong>@rol.Nombre</strong><span>@rol.Descripcion</span></div>
+                        </label>
+                    }
+                </div>
+                @Ayudas.ErrorCampo("roles")
+            </div>
+        </section>
+    </div>
+    <div class="acciones-formulario" style="margin-top:1.25rem;">
+        <a class="btn btn-secundario" asp-action="Index">Cancelar</a>
+        <button class="btn btn-primario" type="submit">@(editando ? "Guardar cambios" : "Crear usuario")</button>
+    </div>
+</form>

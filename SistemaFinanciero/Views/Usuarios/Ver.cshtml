@@ -1,0 +1,71 @@
+@model UsuarioVerVM
+@{
+    var u = Model.Usuario;
+    var conteo = Model.Conteo;
+    var totalActividad = conteo.Values.Sum();
+}
+<div class="rejilla rejilla-lateral">
+    <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+            <div class="avatar" style="width:44px;height:44px;">@Ayudas.Iniciales(u.NombreCompleto)</div>
+            <div>
+                <h2>@u.NombreCompleto</h2>
+                <p>@@@u.Login · @if (u.Activo) { <span class="insignia insignia-exito">Activo</span> } else { <span class="insignia insignia-gris">Inactivo</span> }</p>
+            </div>
+            <div class="acciones">
+                <a class="btn btn-secundario btn-sm" asp-action="Index">Volver</a>
+                @if (Auth.Puede("usuarios", "editar"))
+                {
+                    <a class="btn btn-primario btn-sm" asp-action="Editar" asp-route-id="@u.Id">Editar</a>
+                }
+            </div>
+        </div>
+        <div class="tarjeta-cuerpo">
+            <dl class="lista-definicion">
+                <dt>Correo</dt><dd>@u.Email</dd>
+                <dt>Roles</dt><dd>@foreach (var r in u.RolesAsignados) { <span class="etiqueta">@r.Nombre</span> }</dd>
+                <dt>Último acceso</dt><dd>@Ayudas.FechaHora(u.UltimoAcceso)</dd>
+                <dt>Intentos fallidos</dt><dd>@u.IntentosFallidos@if (u.BloqueadoHasta > DateTime.Now) {<text> · </text><span class="insignia insignia-peligro">Bloqueado hasta @Ayudas.FechaHora(u.BloqueadoHasta)</span>}</dd>
+                <dt>Registrado</dt><dd>@Ayudas.FechaHora(u.CreatedAt) por @(u.CreadoPorNombre ?? "instalación")</dd>
+                <dt>Última modificación</dt><dd>@(u.UpdatedAt != null ? $"{Ayudas.FechaHora(u.UpdatedAt)} por {u.ModificadoPorNombre ?? "—"}" : "—")</dd>
+            </dl>
+        </div>
+    </section>
+    <section class="tarjeta">
+        <div class="tarjeta-cabecera"><div><h2>Actividad registrada</h2><p>@totalActividad registro(s) asociados</p></div></div>
+        <div class="tarjeta-cuerpo">
+            <div class="resumen-filas">
+                <div class="resumen-fila"><span>Eventos en la bitácora</span><strong>@conteo["bitacora"]</strong></div>
+                <div class="resumen-fila"><span>Asientos registrados / modificados</span><strong>@conteo["asientos"]</strong></div>
+                <div class="resumen-fila"><span>Cuentas del catálogo</span><strong>@conteo["cuentas"]</strong></div>
+                <div class="resumen-fila"><span>Cierres autorizados</span><strong>@conteo["cierres"]</strong></div>
+                <div class="resumen-fila"><span>Usuarios gestionados</span><strong>@conteo["usuarios"]</strong></div>
+            </div>
+        </div>
+    </section>
+</div>
+<section class="tarjeta" style="margin-top:1.25rem;">
+    <div class="tarjeta-cabecera"><div><h2>Acciones recientes</h2></div></div>
+    <div class="tabla-contenedor">
+        <table class="tabla tabla-compacta">
+            <thead><tr><th>Fecha y hora</th><th>Acción</th><th>Tabla</th><th>Registro</th><th>IP</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var a in Model.Recientes)
+            {
+                <tr>
+                    <td>@Ayudas.FechaHora(a.CreatedAt)</td>
+                    <td>@Ayudas.InsigniaAccion(a.Action)</td>
+                    <td><code>@a.TableName</code></td>
+                    <td>@(a.RecordId ?? "—")</td>
+                    <td class="texto-suave">@a.IpAddress</td>
+                    <td class="acciones-col">@if (Auth.Puede("auditoria")) { <a class="btn btn-fantasma btn-sm" asp-controller="Auditoria" asp-action="Ver" asp-route-id="@a.Id">Ver</a> }</td>
+                </tr>
+            }
+            @if (Model.Recientes.Count == 0)
+            {
+                <tr><td colspan="6"><div class="vacio"><p>Sin actividad.</p></div></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>

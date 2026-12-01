@@ -1,0 +1,93 @@
+@model CuentaFormVM
+@{
+    var c = Model.Cuenta;
+    var editando = c != null;
+    var enviado = Ayudas.HayOld;
+    string Valor(string campo, string? actual) => enviado ? Ayudas.Old(campo) : actual ?? "";
+    var acepta = enviado ? Ayudas.Old("acepta_movimientos") == "1" : c?.AceptaMovimientos ?? true;
+    var activa = enviado ? Ayudas.Old("activo") == "1" : c?.Activo ?? true;
+    var naturalezas = Model.Clases.ToDictionary(x => x.Id.ToString(), x => x.Naturaleza);
+    var padre = Valor("padre_id", c?.PadreId?.ToString());
+    var naturaleza = Valor("naturaleza", c?.Naturaleza ?? "DEUDORA");
+}
+<div class="@(editando ? "rejilla rejilla-lateral" : "formulario-solo")">
+    <form class="tarjeta" method="post" asp-action="@(editando ? "Actualizar" : "Guardar")" asp-route-id="@c?.Id" novalidate>
+        <div class="tarjeta-cabecera"><div><h2>@(editando ? $"Cuenta {c!.Codigo}" : "Nueva cuenta")</h2></div></div>
+        <div class="tarjeta-cuerpo">
+            <div class="formulario">
+                <div class="campo col-4">
+                    <label for="codigo">Código <span class="requerido">*</span></label>
+                    <input class="control mono@(Ayudas.TieneError("codigo"))" id="codigo" name="codigo" value="@Valor("codigo", c?.Codigo)" maxlength="20" inputmode="numeric"
+                           data-codigo-cuenta data-naturalezas="@SistemaFinanciero.Core.Json.Texto(naturalezas)" readonly="@(editando && c!.Movimientos > 0)">
+                    <span class="ayuda" data-clase-detectada>Ej.: 1101 → clase 1 (Activo)</span>
+                    @Ayudas.ErrorCampo("codigo")
+                </div>
+                <div class="campo col-8">
+                    <label for="nombre">Nombre <span class="requerido">*</span></label>
+                    <input class="control@(Ayudas.TieneError("nombre"))" id="nombre" name="nombre" value="@Valor("nombre", c?.Nombre)" maxlength="120">
+                    @Ayudas.ErrorCampo("nombre")
+                </div>
+                <div class="campo col-6">
+                    <label for="padre_id">Cuenta superior (grupo)</label>
+                    <select class="control@(Ayudas.TieneError("padre_id"))" id="padre_id" name="padre_id">
+                        <option value="">— Ninguna (cuenta de clase) —</option>
+                        @foreach (var g in Model.Grupos.Where(g => !editando || g.Id != c!.Id))
+                        {
+                            <option value="@g.Id" selected="@(padre == g.Id.ToString())">@g.Codigo - @g.Nombre</option>
+                        }
+                    </select>
+                    @Ayudas.ErrorCampo("padre_id")
+                </div>
+                <div class="campo col-6">
+                    <label for="naturaleza">Naturaleza <span class="requerido">*</span></label>
+                    <select class="control@(Ayudas.TieneError("naturaleza"))" id="naturaleza" name="naturaleza">
+                        <option value="DEUDORA" selected="@(naturaleza == "DEUDORA")">Deudora (aumenta con el debe)</option>
+                        <option value="ACREEDORA" selected="@(naturaleza == "ACREEDORA")">Acreedora (aumenta con el haber)</option>
+                    </select>
+                    <span class="ayuda">Se sugiere según la clase; cámbiela para cuentas complementarias (ej. depreciación acumulada).</span>
+                    @Ayudas.ErrorCampo("naturaleza")
+                </div>
+                <div class="campo">
+                    <label for="descripcion">Descripción</label>
+                    <input class="control" id="descripcion" name="descripcion" value="@Valor("descripcion", c?.Descripcion)" maxlength="255">
+                </div>
+                <div class="campo col-6">
+                    <label class="casilla"><input type="checkbox" name="acepta_movimientos" value="1" checked="@acepta">
+                        <span>Acepta movimientos<br><span class="ayuda">Desmárquela si es una cuenta de grupo.</span></span></label>
+                </div>
+                <div class="campo col-6">
+                    <label class="casilla"><input type="checkbox" name="activo" value="1" checked="@activa">
+                        <span>Cuenta activa<br><span class="ayuda">Las inactivas no aparecen en nuevos asientos.</span></span></label>
+                </div>
+            </div>
+        </div>
+        <div class="tarjeta-pie">
+            <a class="btn btn-secundario" asp-action="Index">Cancelar</a>
+            <button class="btn btn-primario" type="submit" style="margin-left:auto;">@(editando ? "Guardar cambios" : "Registrar cuenta")</button>
+        </div>
+    </form>
+    @if (editando)
+    {
+        <section class="tarjeta">
+            <div class="tarjeta-cabecera"><div><h2>Trazabilidad</h2></div></div>
+            <div class="tarjeta-cuerpo">
+                <dl class="lista-definicion" style="grid-template-columns:110px 1fr;">
+                    <dt>Registrada</dt><dd>@Ayudas.FechaHora(c!.CreatedAt)<br><span class="texto-suave">@c.CreadoPorNombre</span></dd>
+                    <dt>Modificada</dt><dd>@if (c.UpdatedAt != null) { @Ayudas.FechaHora(c.UpdatedAt)<br><span class="texto-suave">@c.ModificadoPorNombre</span> } else { <text>—</text> }</dd>
+                    <dt>Movimientos</dt><dd>@c.Movimientos</dd>
+                </dl>
+                @if (Model.Historial.Count > 0)
+                {
+                    <h3 style="margin:1.25rem 0 .75rem;font-size:.9rem;">Historial de cambios</h3>
+                    <ul class="linea-tiempo">
+                        @foreach (var h in Model.Historial)
+                        {
+                            <li>@Ayudas.InsigniaAccion(h.Action) por @(h.UsuarioNombre ?? "sistema")
+                                <time>@Ayudas.FechaHora(h.CreatedAt)@if (Auth.Puede("auditoria")) {<text> · </text><a asp-controller="Auditoria" asp-action="Ver" asp-route-id="@h.Id">detalle</a>}</time></li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    }
+</div>

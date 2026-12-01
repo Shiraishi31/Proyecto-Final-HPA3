@@ -1,0 +1,202 @@
+@model DatosPanel
+@{
+    var estado = Model.Integridad?.Estado;
+    var cierre = Model.Integridad?.Cierre;
+    var periodo = Model.Periodo;
+    var resultados = Model.Resultados;
+    var balance = Model.Balance;
+
+    // Saludo y fecha de hoy en español
+    var ahora = DateTime.Now;
+    var saludo = ahora.Hour < 12 ? "Buenos días" : ahora.Hour < 19 ? "Buenas tardes" : "Buenas noches";
+    var primerNombre = Auth.Nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+    string[] dias = { "domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado" };
+    string[] meses = { "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre" };
+    string[] mesesCortos = { "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic" };
+    var dia = dias[(int)ahora.DayOfWeek];
+    var hoy = char.ToUpper(dia[0]) + dia[1..] + $", {ahora.Day} de {meses[ahora.Month - 1]} de {ahora.Year}";
+
+    string M(long centavos) => Dinero.Formatear(centavos, true);
+
+    // Estado de la firma del Gerente Financiero
+    var (estadoTitulo, estadoTexto) = estado switch
+    {
+        "VALIDO" => ("Autorizado", $"Firmado por {cierre!.AutorizadoPorNombre} el {Ayudas.FechaHora(cierre.FechaAutorizacion)}."),
+        "ALTERADO" => ("Falta por permiso", $"Los datos cambiaron después de la firma de {cierre!.AutorizadoPorNombre}. Debe autorizarse otra vez."),
+        _ => ("Pendiente de firma", "El Gerente Financiero todavía no ha autorizado este período.")
+    };
+
+    // Barras de "a dónde fue el dinero": todas se miden contra el valor más grande
+    var filasBarras = new List<(string Nombre, long Valor, bool EsIngreso)>();
+    long maximo = 1, egresos = 0;
+    if (resultados != null)
+    {
+        filasBarras.Add(("Ingresos", resultados.Ingresos, true));
+        filasBarras.Add(("Costos", resultados.Costos, false));
+        filasBarras.Add(("Gastos de operación", resultados.Gastos, false));
+        filasBarras.Add(("Otros (neto)", Math.Abs(resultados.OtrosNeto), false));
+        maximo = Math.Max(1, filasBarras.Max(f => f.Valor));
+        egresos = resultados.Ingresos - resultados.UtilidadNeta;
+    }
+
+    var atajos = new List<(string Texto, string Controlador, string Accion)>();
+    if (Auth.Puede("diario", "crear")) atajos.Add(("Registrar un asiento", "Asientos", "Crear"));
+    if (Auth.Puede("cuentas", "crear")) atajos.Add(("Agregar una cuenta", "Cuentas", "Crear"));
+    if (Auth.Puede("informes")) atajos.Add(("Abrir los informes", "Informes", "Index"));
+    if (Auth.Puede("cierre")) atajos.Add(("Revisar cierre y firma", "Cierre", "Index"));
+    if (Auth.Puede("auditoria")) atajos.Add(("Consultar la bitácora", "Auditoria", "Index"));
+    if (Auth.Puede("usuarios", "crear")) atajos.Add(("Crear un usuario", "Usuarios", "Crear"));
+}
+
+<!-- 1. Portada: saludo, período y firma -->
+<section class="portada">
+    <div class="portada-saludo">
+        <span class="portada-fecha">@hoy</span>
+        <h1>@saludo, @primerNombre</h1>
+        @if (periodo != null)
+        {
+            <p>Período de trabajo: <strong>@periodo.Nombre</strong> · del @Ayudas.Fecha(periodo.FechaInicio) al @Ayudas.Fecha(periodo.FechaFin)</p>
+        }
+        else
+        {
+            <p>Todavía no hay un período contable configurado.
+                @if (Auth.Puede("cierre")) { <a asp-controller="Cierre" asp-action="Index">Crear uno en Cierre y firma</a><text>.</text> }
+            </p>
+        }
+    </div>
+
+    @if (periodo != null)
+    {
+        <div class="portada-firma estado-@(estado?.ToLowerInvariant())">
+            @Ayudas.FirmaGerente(estado == "VALIDO", true)
+            <div class="portada-estado">
+                <strong>@estadoTitulo</strong>
+                <span>@estadoTexto</span>
+                @if (Auth.Puede("cierre"))
+                {
+                    <a asp-controller="Cierre" asp-action="Detalle" asp-route-id="@periodo.Id">Ver verificación de firmas</a>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+<div class="inicio-alertas">
+    <partial name="_Alertas" />
+</div>
+
+@if (resultados != null)
+{
+    <!-- 2. Cifras del período -->
+    <section class="cifras" aria-label="Cifras del período">
+        <div class="cifra">
+            <span class="cifra-etiqueta">Ingresos</span>
+            <span class="cifra-valor"><small>B/.</small> @M(resultados.Ingresos)</span>
+            <span class="cifra-nota">ventas y servicios del mes</span>
+        </div>
+        <div class="cifra">
+            <span class="cifra-etiqueta">Costos y gastos</span>
+            <span class="cifra-valor"><small>B/.</small> @M(egresos)</span>
+            <span class="cifra-nota">todo lo que salió en el mes</span>
+        </div>
+        <div class="cifra">
+            <span class="cifra-etiqueta">@(resultados.UtilidadNeta >= 0 ? "Utilidad neta" : "Pérdida neta")</span>
+            <span class="cifra-valor @(resultados.UtilidadNeta >= 0 ? "texto-exito" : "texto-peligro")"><small>B/.</small> @M(resultados.UtilidadNeta)</span>
+            <span class="cifra-nota">ingresos menos costos y gastos</span>
+        </div>
+        <div class="cifra">
+            <span class="cifra-etiqueta">Asientos</span>
+            <span class="cifra-valor">@Model.AsientosRegistrados</span>
+            <span class="cifra-nota">@(Model.AsientosAnulados == 1 ? "1 anulado" : $"{Model.AsientosAnulados} anulados") en el período</span>
+        </div>
+    </section>
+}
+
+<div class="inicio-cuerpo">
+    <div class="inicio-columna">
+        @if (resultados != null)
+        {
+            <!-- 3. A dónde fue el dinero -->
+            <section class="bloque">
+                <div class="bloque-titulo"><span>01</span><h2>¿A dónde fue el dinero?</h2></div>
+                <ul class="barras">
+                    @foreach (var (nombre, valor, esIngreso) in filasBarras)
+                    {
+                        <li class="barra-fila" title="@nombre: B/. @M(valor)">
+                            <span class="barra-nombre">@nombre</span>
+                            <span class="barra-pista"><span class="barra-relleno@(esIngreso ? " ingreso" : "")" style="width: @((Math.Round(valor * 100.0 / maximo, 1)).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span></span>
+                            <span class="barra-valor">@M(valor)</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (balance != null)
+        {
+            <!-- 4. Ecuación contable a la fecha -->
+            <section class="bloque">
+                <div class="bloque-titulo"><span>02</span><h2>Situación al @Ayudas.Fecha(balance.Corte)</h2></div>
+                <div class="ecuacion-inicio">
+                    <div class="termino"><span>Activo</span><strong>@M(balance.TotalActivo)</strong></div>
+                    <div class="signo">=</div>
+                    <div class="termino"><span>Pasivo</span><strong>@M(balance.TotalPasivo)</strong></div>
+                    <div class="signo">+</div>
+                    <div class="termino"><span>Patrimonio</span><strong>@M(balance.TotalPatrimonio)</strong></div>
+                </div>
+                <p class="ecuacion-nota @(balance.Cuadra ? "texto-exito" : "texto-peligro")">
+                    @(balance.Cuadra ? "La ecuación contable cuadra." : $"No cuadra: diferencia de {M(balance.Diferencia)}.")
+                </p>
+            </section>
+        }
+    </div>
+
+    <!-- 5. Últimos movimientos del Diario General -->
+    <section class="bloque inicio-columna">
+        <div class="bloque-titulo">
+            <span>@(resultados != null ? "03" : "01")</span><h2>Últimos movimientos</h2>
+            @if (Auth.Puede("diario")) { <a class="bloque-enlace" asp-controller="Asientos" asp-action="Index">Ver el Diario</a> }
+        </div>
+        @if (Model.Recientes.Count > 0)
+        {
+            <ol class="movimientos">
+                @foreach (var a in Model.Recientes)
+                {
+                    <li class="@(a.Anulado ? "anulado" : "")">
+                        <div class="mov-fecha"><b>@a.Fecha.ToString("dd")</b><span>@mesesCortos[a.Fecha.Month - 1]</span></div>
+                        <div class="mov-texto">
+                            @if (Auth.Puede("diario"))
+                            {
+                                <a asp-controller="Asientos" asp-action="Ver" asp-route-id="@a.Id">@a.Concepto</a>
+                            }
+                            else
+                            {
+                                <strong>@a.Concepto</strong>
+                            }
+                            <span>N.º @a.Numero · @a.RegistradoPor@if (a.Anulado) {<text> · </text><em>Anulado</em>}</span>
+                        </div>
+                        <div class="mov-monto">@Ayudas.Monto(a.TotalDebe)</div>
+                    </li>
+                }
+            </ol>
+        }
+        else
+        {
+            <p class="texto-suave">Todavía no hay asientos registrados.</p>
+        }
+    </section>
+</div>
+
+@if (atajos.Count > 0)
+{
+    <!-- 6. Atajos según los permisos del usuario -->
+    <section class="atajos">
+        <span class="atajos-titulo">¿Qué quieres hacer?</span>
+        <div class="atajos-lista">
+            @foreach (var (texto, controlador, accion) in atajos)
+            {
+                <a asp-controller="@controlador" asp-action="@accion">@texto</a>
+            }
+        </div>
+    </section>
+}

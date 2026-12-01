@@ -1,0 +1,87 @@
+@model CuentasIndexVM
+<section class="tarjeta">
+    <div class="tarjeta-cabecera">
+        <div>
+            <h2>Catálogo de cuentas</h2>
+        </div>
+        <div class="acciones">
+            @if (Auth.Puede("cuentas", "crear"))
+            {
+                <a class="btn btn-primario" asp-action="Crear">Nueva cuenta</a>
+            }
+        </div>
+    </div>
+    <form class="filtros" method="get" asp-action="Index">
+        <div class="campo campo-buscar">
+            <label for="buscar">Buscar</label>
+            <div class="control-con-icono">@Ayudas.Icono("buscar", "icono-sm")
+                <input class="control" id="buscar" name="buscar" value="@Model.Buscar" placeholder="Código o nombre">
+            </div>
+        </div>
+        <div class="campo">
+            <label for="clase">Clase</label>
+            <select class="control" id="clase" name="clase">
+                <option value="">Todas</option>
+                @foreach (var c in Model.Clases)
+                {
+                    <option value="@c.Id" selected="@(Model.Clase == c.Id.ToString())">@c.Id - @c.Nombre</option>
+                }
+            </select>
+        </div>
+        <div class="campo">
+            <label for="estado">Estado</label>
+            <select class="control" id="estado" name="estado">
+                <option value="">Todas</option>
+                <option value="activas" selected="@(Model.Estado == "activas")">Activas</option>
+                <option value="inactivas" selected="@(Model.Estado == "inactivas")">Inactivas</option>
+            </select>
+        </div>
+        <button class="btn btn-secundario" type="submit">Filtrar</button>
+    </form>
+    <div class="tabla-contenedor">
+        <table class="tabla tabla-compacta">
+            <thead>
+            <tr><th>Código</th><th>Nombre</th><th>Clase</th><th>Naturaleza</th><th>Tipo</th><th class="num">Mov.</th><th>Registrada por</th><th>Estado</th><th class="acciones-col">Acciones</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var c in Model.Cuentas)
+            {
+                var largo = c.Codigo.Length;
+                var nivel = Math.Min(3, Math.Max(0, largo <= 2 ? largo - 1 : 2 + (largo - 3) / 2));
+                var esGrupo = !c.AceptaMovimientos;
+                <tr class="@(c.Activo ? "" : "fila-inactiva")">
+                    <td><code class="@(esGrupo ? "cuenta-grupo" : "")">@c.Codigo</code></td>
+                    <td class="sangria-@nivel @(esGrupo ? "cuenta-grupo" : "")">@c.Nombre</td>
+                    <td>@c.ClaseId · @c.ClaseNombre</td>
+                    <td>@(c.Naturaleza == "DEUDORA" ? "Deudora" : "Acreedora")</td>
+                    <td>@if (esGrupo) { <span class="insignia sin-punto insignia-info">Grupo</span> } else { <span class="insignia sin-punto insignia-gris">Detalle</span> }</td>
+                    <td class="num">@c.Movimientos</td>
+                    <td class="celda-principal"><strong style="font-weight:500;">@c.CreadoPorNombre</strong><span>@Ayudas.FechaHora(c.CreatedAt)</span></td>
+                    <td>@if (c.Activo) { <span class="insignia insignia-exito">Activa</span> } else { <span class="insignia insignia-gris">Inactiva</span> }</td>
+                    <td class="acciones-col">
+                        <div class="grupo-acciones">
+                            @if (Auth.Puede("cuentas", "editar"))
+                            {
+                                <a class="btn btn-fantasma btn-icono" asp-action="Editar" asp-route-id="@c.Id" title="Editar">@Ayudas.Icono("editar")</a>
+                                <form method="post" asp-action="Estado" asp-route-id="@c.Id">
+                                    <button class="btn btn-fantasma btn-icono" type="submit" title="@(c.Activo ? "Desactivar" : "Activar")">@Ayudas.Icono("encender")</button>
+                                </form>
+                            }
+                            @if (Auth.Puede("cuentas", "eliminar"))
+                            {
+                                <form method="post" asp-action="Eliminar" asp-route-id="@c.Id" data-confirmar="¿Eliminar la cuenta @c.Codigo? Solo es posible si no tiene movimientos ni subcuentas.">
+                                    <button class="btn btn-fantasma btn-icono texto-peligro" type="submit" title="Eliminar">@Ayudas.Icono("basura")</button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+            @if (Model.Cuentas.Count == 0)
+            {
+                <tr><td colspan="9"><div class="vacio">@Ayudas.Icono("libro")<p>No hay cuentas con esos filtros.</p></div></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewData["Titulo"] · @Configuracion.Texto("App:Nombre")</title>
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true">
+</head>
+<body>
+<div class="pagina-invitado">
+    @RenderBody()
+</div>
+<script src="~/js/app.js" asp-append-version="true"></script>
+</body>
+</html>

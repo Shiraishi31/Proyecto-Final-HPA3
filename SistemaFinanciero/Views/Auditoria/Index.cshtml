@@ -1,0 +1,68 @@
+@model ListadoAuditoria
+@{
+    var f = Model.Filtros;
+}
+<section class="tarjeta">
+    <div class="tarjeta-cabecera">
+        <div>
+            <h2>Bitácora de auditoría (Audit Trail)</h2>
+        </div>
+    </div>
+    <form class="filtros" method="get" asp-action="Index">
+        <div class="campo">
+            <label for="tabla">Tabla</label>
+            <select class="control" id="tabla" name="tabla">
+                <option value="">Todas</option>
+                @foreach (var t in Model.Tablas) { <option value="@t" selected="@(f["tabla"] == t)">@t</option> }
+            </select>
+        </div>
+        <div class="campo">
+            <label for="accion">Acción</label>
+            <select class="control" id="accion" name="accion">
+                <option value="">Todas</option>
+                @foreach (var a in Model.Acciones) { <option value="@a" selected="@(f["accion"] == a)">@a</option> }
+            </select>
+        </div>
+        <div class="campo">
+            <label for="usuario">Usuario</label>
+            <select class="control" id="usuario" name="usuario">
+                <option value="">Todos</option>
+                @foreach (var u in Model.Usuarios) { <option value="@u.Id" selected="@(f["usuario"] == u.Id.ToString())">@u.Nombre</option> }
+            </select>
+        </div>
+        <div class="campo">
+            <label for="desde">Desde</label>
+            <input class="control" type="date" id="desde" name="desde" value="@f["desde"]">
+        </div>
+        <div class="campo">
+            <label for="hasta">Hasta</label>
+            <input class="control" type="date" id="hasta" name="hasta" value="@f["hasta"]">
+        </div>
+        <button class="btn btn-secundario" type="submit">Filtrar</button>
+    </form>
+    <div class="tabla-contenedor">
+        <table class="tabla tabla-compacta">
+            <thead><tr><th>#</th><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th>Tabla</th><th>Registro</th><th>IP</th><th class="acciones-col"></th></tr></thead>
+            <tbody>
+            @foreach (var l in Model.Items)
+            {
+                <tr>
+                    <td class="texto-suave">@l.Id</td>
+                    <td>@l.CreatedAt.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                    <td>@if (l.UsuarioNombre != null) { @l.UsuarioNombre } else { <span class="texto-suave">(sin sesión)</span> }</td>
+                    <td>@Ayudas.InsigniaAccion(l.Action)</td>
+                    <td><code>@l.TableName</code></td>
+                    <td>@(l.RecordId ?? "—")</td>
+                    <td class="texto-suave">@l.IpAddress</td>
+                    <td class="acciones-col"><a class="btn btn-fantasma btn-sm" asp-action="Ver" asp-route-id="@l.Id">Detalle</a></td>
+                </tr>
+            }
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="8"><div class="vacio">@Ayudas.Icono("actividad")<p>Sin registros para esos filtros.</p></div></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    @Ayudas.Paginacion(Model.Pagina, Model.Paginas, Model.Total, f)
+</section>

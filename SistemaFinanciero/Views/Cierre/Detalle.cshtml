@@ -1,0 +1,116 @@
+@model CierreDetalleVM
+@{
+    var v = Model.Verificacion;
+    var estado = v.Estado;
+    var cierre = v.Cierre;
+    var periodo = Model.Periodo;
+    var (claseBanda, firmado, tituloBanda, textoBanda) = estado switch
+    {
+        "VALIDO" => ("banda-valido", true, "Firmas válidas: los informes son confiables", $"Los datos actuales coinciden exactamente con los que firmó {cierre!.AutorizadoPorNombre}."),
+        "ALTERADO" => ("banda-alterado", false, "Integridad comprometida: Falta por permiso", "Uno o más informes cambiaron después de la firma. Revise abajo qué datos son distintos."),
+        _ => ("banda-pendiente", false, "Período sin autorizar", "El Gerente Financiero todavía no ha firmado los informes de este período.")
+    };
+    var cambios = v.Informes.SelectMany(i => i.Value.Cambios.Select(c => (Informe: InformeServicio.NombreInforme(i.Key), Cambio: c))).ToList();
+    string Corto(string? texto, int n) => texto == null ? "" : texto.Length > n ? texto[..n] : texto;
+}
+<div class="banda-integridad @claseBanda">
+    @Ayudas.FirmaGerente(firmado)
+    <div><strong>@tituloBanda</strong><p>@textoBanda</p></div>
+    <div class="acciones">
+        <a class="btn btn-secundario btn-sm" asp-controller="Informes" asp-action="Index" asp-route-periodo="@periodo.Id">Ver informes</a>
+        @if (Model.PuedeAutorizar && estado != "VALIDO")
+        {
+            <a class="btn btn-exito btn-sm" asp-action="Autorizar" asp-route-id="@periodo.Id">@(estado == "ALTERADO" ? "Reautorizar" : "Autorizar")</a>
+        }
+    </div>
+</div>
+
+@if (cierre != null)
+{
+    <div class="rejilla rejilla-lateral">
+        <section class="tarjeta">
+            <div class="tarjeta-cabecera"><div><h2>Verificación de las tres firmas</h2></div></div>
+            <div class="tabla-contenedor">
+                <table class="tabla">
+                    <thead><tr><th>Informe</th><th>Resultado</th><th>Huellas SHA-256 (firmada / actual)</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var (clave, nombre) in InformeServicio.Informes)
+                    {
+                        var inf = v.Informes[clave];
+                        <tr>
+                            <td><strong>@nombre</strong></td>
+                            <td>@if (inf.Valido) { <span class="insignia insignia-exito">Firma válida</span> } else { <span class="insignia insignia-peligro">Alterado</span> }</td>
+                            <td style="max-width:420px;">
+                                <div class="hash" title="Huella firmada">@Corto(inf.HashFirmado, 32)…</div>
+                                <div class="hash" style="margin-top:.25rem;@(inf.Valido ? "" : "background:var(--peligro-claro);color:var(--peligro);")" title="Huella actual">@Corto(inf.HashActual, 32)…</div>
+                            </td>
+                            <td class="acciones-col"><a class="btn btn-fantasma btn-sm" target="_blank" asp-controller="Informes" asp-action="Pdf" asp-route-tipo="@clave" asp-route-periodo="@periodo.Id">PDF</a></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="tarjeta">
+            <div class="tarjeta-cabecera"><div><h2>Autorización vigente</h2></div></div>
+            <div class="tarjeta-cuerpo">
+                <dl class="lista-definicion" style="grid-template-columns:110px 1fr;font-size:.86rem;">
+                    <dt>Firmante</dt><dd>@cierre.AutorizadoPorNombre</dd>
+                    <dt>Fecha</dt><dd>@Ayudas.FechaHora(cierre.FechaAutorizacion)</dd>
+                    <dt>Desde IP</dt><dd>@cierre.IpAddress</dd>
+                    <dt>Certificado</dt><dd style="font-size:.8rem;">@cierre.Sujeto</dd>
+                    <dt>Huella cert.</dt><dd><span class="hash">@cierre.HuellaSha256</span></dd>
+                    <dt>Válido hasta</dt><dd>@Ayudas.Fecha(cierre.ValidoHasta)</dd>
+                    <dt>Declaración</dt><dd style="font-size:.8rem;">@cierre.Declaracion</dd>
+                </dl>
+            </div>
+        </section>
+    </div>
+
+    @if (cambios.Count > 0)
+    {
+        <section class="tarjeta" style="margin-top:1.25rem;">
+            <div class="tarjeta-cabecera"><div><h2>¿Qué cambió después de la firma?</h2></div></div>
+            <div class="tabla-contenedor">
+                <table class="tabla tabla-compacta tabla-cambios">
+                    <thead><tr><th>Informe</th><th>Dato</th><th>Valor firmado</th><th>Valor actual</th></tr></thead>
+                    <tbody>
+                    @foreach (var (informe, c) in cambios)
+                    {
+                        <tr>
+                            <td>@informe</td>
+                            <td><code>@c.Campo</code></td>
+                            <td class="antes">@if (c.Firmado == null) { <i>(no existía)</i> } else { @c.Firmado }</td>
+                            <td class="despues">@if (c.Actual == null) { <i>(ya no existe)</i> } else { @c.Actual }</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+}
+
+@if (Model.Historial.Count > 0)
+{
+    <section class="tarjeta" style="margin-top:1.25rem;">
+        <div class="tarjeta-cabecera"><div><h2>Historial de autorizaciones</h2></div></div>
+        <div class="tabla-contenedor">
+            <table class="tabla tabla-compacta">
+                <thead><tr><th>#</th><th>Fecha</th><th>Firmante</th><th>Huella del certificado</th><th>Estado</th></tr></thead>
+                <tbody>
+                @foreach (var h in Model.Historial)
+                {
+                    <tr>
+                        <td>@h.Id</td>
+                        <td>@Ayudas.FechaHora(h.FechaAutorizacion)</td>
+                        <td>@h.AutorizadoPorNombre</td>
+                        <td><span class="hash">@Corto(h.HuellaSha256, 24)…</span></td>
+                        <td>@if (h.Vigente) { <span class="insignia insignia-info">Vigente</span> } else { <span class="insignia insignia-gris">Reemplazada</span> }</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

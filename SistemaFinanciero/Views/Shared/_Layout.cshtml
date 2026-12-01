@@ -1,0 +1,127 @@
+@{
+    var usuario = Auth.Usuario();
+    var nombreApp = Configuracion.Texto("App:Nombre");
+    var empresa = Configuracion.Texto("App:Empresa");
+    var mostrarTitulo = ViewData["MostrarTitulo"] as bool? ?? true;
+    var alertasEnContenido = ViewData["AlertasEnContenido"] as bool? ?? false;
+    var controlador = ViewContext.RouteData.Values["controller"]?.ToString();
+    string Activo(string nombre) => controlador == nombre ? "activo" : "";
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewData["Titulo"] · @nombreApp</title>
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true">
+</head>
+<body>
+<div class="app">
+    <!-- Fila 1: nombre del sistema y usuario conectado -->
+    <header class="cabecera">
+        <div class="envoltura cabecera-fila">
+            <a class="marca" asp-controller="Inicio" asp-action="Index">
+                <strong>@nombreApp</strong>
+                <span>@empresa</span>
+            </a>
+
+            <div class="cabecera-usuario">
+                <div class="avatar">@Ayudas.Iniciales(usuario?.Nombre)</div>
+                <div class="usuario-datos">
+                    <strong>@usuario?.Nombre</strong>
+                    <span>@string.Join(" · ", Auth.Roles)</span>
+                </div>
+                <form method="post" asp-controller="Auth" asp-action="Salir">
+                    <button class="btn-salir" type="submit">Salir</button>
+                </form>
+            </div>
+
+            <button class="boton-menu" type="button" data-alternar-menu aria-label="Abrir menú" aria-controls="menu-principal">@Ayudas.Icono("menu", "icono-lg")</button>
+        </div>
+    </header>
+
+    <!-- Fila 2: menú principal (se queda fijo arriba al bajar la página) -->
+    <nav class="barra-menu" id="menu-principal" aria-label="Menú principal">
+        <div class="envoltura menu">
+            <a asp-controller="Inicio" asp-action="Index" class="@Activo("Inicio")">Inicio</a>
+
+            @if (Auth.Puede("cuentas") || Auth.Puede("diario"))
+            {
+                <span class="menu-separador" aria-hidden="true"></span>
+                @if (Auth.Puede("cuentas"))
+                {
+                    <a asp-controller="Cuentas" asp-action="Index" class="@Activo("Cuentas")">Catálogo de cuentas</a>
+                }
+                @if (Auth.Puede("diario"))
+                {
+                    <a asp-controller="Asientos" asp-action="Index" class="@Activo("Asientos")">Diario General</a>
+                }
+            }
+
+            @if (Auth.Puede("informes") || Auth.Puede("cierre"))
+            {
+                <span class="menu-separador" aria-hidden="true"></span>
+                @if (Auth.Puede("informes"))
+                {
+                    <a asp-controller="Informes" asp-action="Index" class="@Activo("Informes")">Informes financieros</a>
+                }
+                @if (Auth.Puede("cierre"))
+                {
+                    <a asp-controller="Cierre" asp-action="Index" class="@Activo("Cierre")">Cierre y firma</a>
+                }
+            }
+
+            @if (Auth.Puede("usuarios") || Auth.Puede("roles") || Auth.Puede("auditoria"))
+            {
+                <span class="menu-separador" aria-hidden="true"></span>
+                @if (Auth.Puede("usuarios"))
+                {
+                    <a asp-controller="Usuarios" asp-action="Index" class="@Activo("Usuarios")">Usuarios</a>
+                }
+                @if (Auth.Puede("roles"))
+                {
+                    <a asp-controller="Roles" asp-action="Index" class="@Activo("Roles")">Roles y permisos</a>
+                }
+                @if (Auth.Puede("auditoria"))
+                {
+                    <a asp-controller="Auditoria" asp-action="Index" class="@Activo("Auditoria")">Auditoría</a>
+                }
+            }
+
+            <!-- Solo en celular: usuario y botón Salir dentro del menú -->
+            <div class="menu-movil-usuario">
+                <span>@usuario?.Nombre · @string.Join(" · ", Auth.Roles)</span>
+                <form method="post" asp-controller="Auth" asp-action="Salir">
+                    <button class="btn-salir" type="submit">Salir</button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
+    @if (mostrarTitulo)
+    {
+        <div class="titulo-pagina">
+            <div class="envoltura">
+                <span class="titulo-seccion">@Ayudas.SeccionActual(controlador)</span>
+                <h1>@ViewData["Titulo"]</h1>
+            </div>
+        </div>
+    }
+
+    <main class="contenido envoltura">
+        @if (!alertasEnContenido)
+        {
+            <partial name="_Alertas" />
+        }
+        @RenderBody()
+    </main>
+
+    <footer class="pie">
+        <div class="envoltura">
+            © @DateTime.Now.Year @empresa · @nombreApp · C# ASP.NET Core MVC + MySQL
+        </div>
+    </footer>
+</div>
+<script src="~/js/app.js" asp-append-version="true"></script>
+</body>
+</html>

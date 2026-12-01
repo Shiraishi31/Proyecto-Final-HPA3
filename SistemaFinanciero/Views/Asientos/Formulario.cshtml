@@ -1,0 +1,127 @@
+@model AsientoFormVM
+@{
+    var asiento = Model.Asiento;
+    var editando = asiento != null;
+    string Monto(decimal v) => v > 0 ? v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "";
+
+    // Líneas a mostrar: las que escribió el usuario (si hubo error), las del asiento, o dos vacías
+    var lineas = new List<(string Cuenta, string Descripcion, string Debe, string Haber)>();
+    if (Ayudas.HayOld)
+    {
+        var cuentas = Ayudas.OldLista("lineas_cuenta");
+        var descripciones = Ayudas.OldLista("lineas_descripcion");
+        var debes = Ayudas.OldLista("lineas_debe");
+        var haberes = Ayudas.OldLista("lineas_haber");
+        for (var i = 0; i < cuentas.Count; i++)
+        {
+            lineas.Add((cuentas[i], descripciones.ElementAtOrDefault(i) ?? "", debes.ElementAtOrDefault(i) ?? "", haberes.ElementAtOrDefault(i) ?? ""));
+        }
+    }
+    else if (editando)
+    {
+        lineas = asiento!.Lineas.Select(l => (l.CuentaId.ToString(), l.Descripcion ?? "", Monto(l.Debe), Monto(l.Haber))).ToList();
+    }
+    while (lineas.Count < 2) lineas.Add(("", "", "", ""));
+
+    var clases = new Dictionary<int, string> { [1] = "Activo", [2] = "Pasivo", [3] = "Patrimonio", [4] = "Ingresos", [5] = "Costos", [6] = "Gastos de operación", [7] = "Otros ingresos y gastos" };
+    var porClase = Model.Cuentas.GroupBy(c => c.ClaseId).OrderBy(g => g.Key);
+    string Valor(string campo, string? actual) => Ayudas.HayOld ? Ayudas.Old(campo) : actual ?? "";
+}
+@functions {
+    // Lista desplegable de cuentas agrupadas por clase
+    private static Microsoft.AspNetCore.Html.IHtmlContent Opciones(IEnumerable<IGrouping<int, Cuenta>> porClase, Dictionary<int, string> clases, string seleccion)
+    {
+        var html = new System.Text.StringBuilder("<option value=\"\">— Seleccione la cuenta —</option>");
+        foreach (var grupo in porClase)
+        {
+            html.Append($"<optgroup label=\"{grupo.Key} · {System.Net.WebUtility.HtmlEncode(clases.GetValueOrDefault(grupo.Key, ""))}\">");
+            foreach (var c in grupo)
+            {
+                var marcado = c.Id.ToString() == seleccion ? " selected" : "";
+                html.Append($"<option value=\"{c.Id}\"{marcado}>{System.Net.WebUtility.HtmlEncode($"{c.Codigo} - {c.Nombre}")}</option>");
+            }
+            html.Append("</optgroup>");
+        }
+        return new Microsoft.AspNetCore.Html.HtmlString(html.ToString());
+    }
+}
+<form method="post" asp-action="@(editando ? "Actualizar" : "Guardar")" asp-route-id="@asiento?.Id" data-formulario-asiento novalidate>
+    <section class="tarjeta">
+        <div class="tarjeta-cabecera"><div><h2>Encabezado</h2><p>@(editando ? $"Asiento N.º {asiento!.Numero} · registrado por {asiento.RegistradoPor}" : "El número correlativo se asigna al guardar.")</p></div></div>
+        <div class="tarjeta-cuerpo">
+            <div class="formulario">
+                <div class="campo col-3">
+                    <label for="fecha">Fecha <span class="requerido">*</span></label>
+                    <input class="control@(Ayudas.TieneError("fecha"))" type="date" id="fecha" name="fecha" value="@Valor("fecha", (asiento?.Fecha ?? DateTime.Today).ToString("yyyy-MM-dd"))">
+                    @Ayudas.ErrorCampo("fecha")
+                </div>
+                <div class="campo col-6">
+                    <label for="concepto">Concepto <span class="requerido">*</span></label>
+                    <input class="control@(Ayudas.TieneError("concepto"))" id="concepto" name="concepto" maxlength="255" value="@Valor("concepto", asiento?.Concepto)" placeholder="Ej.: Venta de mercancía al contado">
+                    @Ayudas.ErrorCampo("concepto")
+                </div>
+                <div class="campo col-3">
+                    <label for="referencia">Referencia</label>
+                    <input class="control@(Ayudas.TieneError("referencia"))" id="referencia" name="referencia" maxlength="60" value="@Valor("referencia", asiento?.Referencia)" placeholder="Factura, cheque...">
+                    @Ayudas.ErrorCampo("referencia")
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+            <div><h2>Líneas del asiento</h2></div>
+            <div class="acciones"><button type="button" class="btn btn-secundario btn-sm" data-agregar-linea>Agregar línea</button></div>
+        </div>
+        @if (Ayudas.Error("lineas") != null)
+        {
+            <div class="tarjeta-cuerpo" style="padding-bottom:0;">
+                <div class="alerta alerta-error" style="margin:0;">@Ayudas.Icono("alerta")<div class="campo-error">@foreach (var linea in Ayudas.Error("lineas")!.Split('\n')) { @linea<br> }</div></div>
+            </div>
+        }
+        <div class="tabla-contenedor">
+            <table class="tabla tabla-lineas">
+                <thead><tr><th class="col-cuenta">Cuenta</th><th>Descripción</th><th class="col-monto num">Debe</th><th class="col-monto num">Haber</th><th class="col-quitar"></th></tr></thead>
+                <tbody data-lineas>
+                @foreach (var l in lineas)
+                {
+                    <tr data-linea>
+                        <td><select class="control" name="lineas_cuenta" aria-label="Cuenta">@Opciones(porClase, clases, l.Cuenta)</select></td>
+                        <td><input class="control" name="lineas_descripcion" maxlength="255" value="@l.Descripcion" aria-label="Descripción"></td>
+                        <td><input class="control control-monto" name="lineas_debe" inputmode="decimal" placeholder="0.00" value="@l.Debe" data-debe aria-label="Debe"></td>
+                        <td><input class="control control-monto" name="lineas_haber" inputmode="decimal" placeholder="0.00" value="@l.Haber" data-haber aria-label="Haber"></td>
+                        <td><button type="button" class="btn btn-fantasma btn-icono" data-quitar-linea title="Quitar línea">@Ayudas.Icono("x")</button></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <template data-plantilla-linea>
+            <tr data-linea>
+                <td><select class="control" name="lineas_cuenta" aria-label="Cuenta">@Opciones(porClase, clases, "")</select></td>
+                <td><input class="control" name="lineas_descripcion" maxlength="255" aria-label="Descripción"></td>
+                <td><input class="control control-monto" name="lineas_debe" inputmode="decimal" placeholder="0.00" data-debe aria-label="Debe"></td>
+                <td><input class="control control-monto" name="lineas_haber" inputmode="decimal" placeholder="0.00" data-haber aria-label="Haber"></td>
+                <td><button type="button" class="btn btn-fantasma btn-icono" data-quitar-linea title="Quitar línea">@Ayudas.Icono("x")</button></td>
+            </tr>
+        </template>
+        <div class="totales-asiento">
+            <div><span>Total debe</span><strong data-total-debe>0.00</strong></div>
+            <div><span>Total haber</span><strong data-total-haber>0.00</strong></div>
+            <div><span>Diferencia</span><strong data-diferencia>0.00</strong></div>
+            <div class="indicador-cuadre no" data-indicador>No cuadra</div>
+        </div>
+    </section>
+    <div class="acciones-formulario" style="margin-top:1.25rem;">
+        @if (editando)
+        {
+            <a class="btn btn-secundario" asp-action="Ver" asp-route-id="@asiento!.Id">Cancelar</a>
+        }
+        else
+        {
+            <a class="btn btn-secundario" asp-action="Index">Cancelar</a>
+        }
+        <button class="btn btn-primario" type="submit">@(editando ? "Guardar cambios" : "Registrar asiento")</button>
+    </div>
+</form>

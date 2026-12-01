@@ -1,0 +1,44 @@
+@model List<Rol>
+<section class="tarjeta">
+    <div class="tarjeta-cabecera">
+        <div>
+            <h2>Roles y su alcance</h2>
+        </div>
+        <div class="acciones">
+            @if (Auth.Puede("roles", "crear"))
+            {
+                <a class="btn btn-primario" asp-action="Crear">Nuevo rol</a>
+            }
+        </div>
+    </div>
+    <div class="tabla-contenedor">
+        <table class="tabla">
+            <thead><tr><th>Rol</th><th>Módulos visibles</th><th>Usuarios</th><th>Tipo</th><th class="acciones-col">Acciones</th></tr></thead>
+            <tbody>
+            @foreach (var rol in Model)
+            {
+                <tr>
+                    <td class="celda-principal"><strong>@rol.Nombre</strong><span>@rol.Descripcion</span></td>
+                    <td>@rol.TotalModulos de 7</td>
+                    <td>@rol.TotalUsuarios</td>
+                    <td>@if (rol.EsSistema) { <span class="insignia insignia-info">Del sistema</span> } else { <span class="insignia insignia-gris">Personalizado</span> }</td>
+                    <td class="acciones-col">
+                        <div class="grupo-acciones">
+                            @if (Auth.Puede("roles", "editar"))
+                            {
+                                <a class="btn btn-fantasma btn-icono" asp-action="Editar" asp-route-id="@rol.Id" title="Editar permisos">@Ayudas.Icono("editar")</a>
+                            }
+                            @if (Auth.Puede("roles", "eliminar") && !rol.EsSistema)
+                            {
+                                <form method="post" asp-action="Eliminar" asp-route-id="@rol.Id" data-confirmar="¿Eliminar el rol @rol.Nombre?">
+                                    <button class="btn btn-fantasma btn-icono texto-peligro" type="submit" title="Eliminar">@Ayudas.Icono("basura")</button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>

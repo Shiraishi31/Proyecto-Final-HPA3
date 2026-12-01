@@ -1,0 +1,29 @@
+@model ErrorVM
+@{
+    Layout = "_LayoutInvitado";
+}
+<div class="error-tarjeta">
+    <div class="error-codigo">@Model.Codigo</div>
+    <h2 style="margin:.5rem 0 .75rem;">@Model.Titulo</h2>
+    <p>@Model.Mensaje</p>
+    @if (!string.IsNullOrEmpty(Model.Referencia))
+    {
+        <p class="texto-suave">Código de referencia: <code>@Model.Referencia</code> (registrado en storage/logs)</p>
+    }
+    @if (!string.IsNullOrEmpty(Model.Detalle))
+    {
+        <p class="texto-suave" style="margin-top:1rem;">Detalle técnico (visible solo con <code>Debug = true</code>):</p>
+        <pre class="error-detalle">@Model.Detalle</pre>
+    }
+    <div style="display:flex;gap:.6rem;margin-top:1.25rem;">
+        <a class="btn btn-secundario" href="javascript:history.back()">Volver</a>
+        @if (Auth.Verificado)
+        {
+            <a class="btn btn-primario" asp-controller="Inicio" asp-action="Index">Ir al inicio</a>
+        }
+        else
+        {
+            <a class="btn btn-primario" asp-controller="Auth" asp-action="Login">Ir al inicio</a>
+        }
+    </div>
+</div>

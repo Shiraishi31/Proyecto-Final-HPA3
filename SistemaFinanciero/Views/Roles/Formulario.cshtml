@@ -1,0 +1,78 @@
+@model RolFormVM
+@{
+    var rol = Model.Rol;
+    var editando = rol != null;
+    var esAdmin = editando && rol!.Nombre == "Administrador";
+    var esSistema = editando && rol!.EsSistema;
+    var etiquetasAccion = new[] { ("ver", "Ver"), ("crear", "Crear"), ("editar", "Editar"), ("eliminar", "Eliminar") };
+    bool Marcado(int moduloId, string accion)
+    {
+        if (esAdmin) return true;
+        if (Ayudas.HayOld) return Ayudas.Old($"permisos[{moduloId}][{accion}]") == "1";
+        if (rol == null || !rol.Permisos.TryGetValue(moduloId, out var p)) return false;
+        return accion switch { "ver" => p.Ver, "crear" => p.Crear, "editar" => p.Editar, _ => p.Eliminar };
+    }
+    string Valor(string campo, string? actual) => Ayudas.HayOld ? Ayudas.Old(campo) : actual ?? "";
+}
+<form method="post" asp-action="@(editando ? "Actualizar" : "Guardar")" asp-route-id="@rol?.Id" novalidate>
+    <section class="tarjeta">
+        <div class="tarjeta-cabecera"><div><h2>Datos del rol</h2>@if (editando) { <p>Asignado a @rol!.TotalUsuarios usuario(s).</p> }</div></div>
+        <div class="tarjeta-cuerpo">
+            <div class="formulario">
+                <div class="campo col-5">
+                    <label for="nombre">Nombre del rol <span class="requerido">*</span></label>
+                    <input class="control@(Ayudas.TieneError("nombre"))" id="nombre" name="nombre" maxlength="60" value="@Valor("nombre", rol?.Nombre)" readonly="@esSistema">
+                    @if (esSistema) { <span class="ayuda">El nombre de los roles del sistema no se puede cambiar.</span> }
+                    @Ayudas.ErrorCampo("nombre")
+                </div>
+                <div class="campo col-7" style="grid-column: span 7;">
+                    <label for="descripcion">Descripción</label>
+                    <input class="control" id="descripcion" name="descripcion" maxlength="255" value="@Valor("descripcion", rol?.Descripcion)">
+                </div>
+            </div>
+        </div>
+    </section>
+    <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+            <div>
+                <h2>Permisos por módulo (alcance)</h2>
+                @if (esAdmin) { <p>El rol Administrador siempre tiene control total.</p> }
+            </div>
+            @if (!esAdmin)
+            {
+                <div class="acciones">
+                    <button type="button" class="btn btn-secundario btn-sm" data-marcar-todo="1">Marcar todo</button>
+                    <button type="button" class="btn btn-fantasma btn-sm" data-marcar-todo="0">Quitar todo</button>
+                </div>
+            }
+        </div>
+        @if (Ayudas.Error("permisos") != null)
+        {
+            <div class="tarjeta-cuerpo" style="padding-bottom:0;">@Ayudas.ErrorCampo("permisos")</div>
+        }
+        <div class="tabla-contenedor">
+            <table class="tabla matriz" data-matriz-permisos>
+                <thead><tr><th>Módulo</th>@foreach (var (_, etq) in etiquetasAccion) { <th>@etq</th> }</tr></thead>
+                <tbody>
+                @foreach (var m in Model.Modulos)
+                {
+                    <tr>
+                        <td><strong>@m.Nombre</strong><span>@m.Descripcion</span></td>
+                        @foreach (var (accion, etq) in etiquetasAccion)
+                        {
+                            <td>
+                                <input type="checkbox" name="permisos[@m.Id][@accion]" value="1" data-accion="@accion" aria-label="@etq @m.Nombre"
+                                       checked="@Marcado(m.Id, accion)" disabled="@esAdmin">
+                            </td>
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <div class="acciones-formulario" style="margin-top:1.25rem;">
+        <a class="btn btn-secundario" asp-action="Index">Cancelar</a>
+        <button class="btn btn-primario" type="submit">@(editando ? "Guardar cambios" : "Crear rol")</button>
+    </div>
+</form>

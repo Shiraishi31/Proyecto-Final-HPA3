@@ -1,0 +1,77 @@
+@model UsuariosIndexVM
+<section class="tarjeta">
+    <div class="tarjeta-cabecera">
+        <div>
+            <h2>Usuarios administrativos</h2>
+        </div>
+        <div class="acciones">
+            @if (Auth.Puede("usuarios", "crear"))
+            {
+                <a class="btn btn-primario" asp-action="Crear">Nuevo usuario</a>
+            }
+        </div>
+    </div>
+    <form class="filtros" method="get" asp-action="Index">
+        <div class="campo campo-buscar">
+            <label for="buscar">Buscar</label>
+            <div class="control-con-icono">@Ayudas.Icono("buscar", "icono-sm")
+                <input class="control" id="buscar" name="buscar" value="@Model.Buscar" placeholder="Nombre, usuario o correo">
+            </div>
+        </div>
+        <div class="campo">
+            <label for="estado">Estado</label>
+            <select class="control" id="estado" name="estado">
+                <option value="">Todos</option>
+                <option value="activos" selected="@(Model.Estado == "activos")">Activos</option>
+                <option value="inactivos" selected="@(Model.Estado == "inactivos")">Inactivos</option>
+            </select>
+        </div>
+        <button class="btn btn-secundario" type="submit">Filtrar</button>
+    </form>
+    <div class="tabla-contenedor">
+        <table class="tabla">
+            <thead>
+            <tr><th>Usuario</th><th>Correo</th><th>Roles</th><th>Estado</th><th>Último acceso</th><th class="acciones-col">Acciones</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var u in Model.Usuarios)
+            {
+                <tr class="@(u.Activo ? "" : "fila-inactiva")">
+                    <td class="celda-principal">
+                        <div style="display:flex;gap:.6rem;align-items:center;">
+                            <div class="avatar" style="width:32px;height:32px;font-size:.75rem;">@Ayudas.Iniciales(u.NombreCompleto)</div>
+                            <div><strong>@u.NombreCompleto</strong><span>@@@u.Login</span></div>
+                        </div>
+                    </td>
+                    <td>@u.Email</td>
+                    <td>@foreach (var rol in (u.Roles ?? "").Split(", ", StringSplitOptions.RemoveEmptyEntries)) { <span class="etiqueta">@rol</span> }</td>
+                    <td>@if (u.Activo) { <span class="insignia insignia-exito">Activo</span> } else { <span class="insignia insignia-gris">Inactivo</span> }</td>
+                    <td class="texto-suave">@Ayudas.FechaHora(u.UltimoAcceso)</td>
+                    <td class="acciones-col">
+                        <div class="grupo-acciones">
+                            <a class="btn btn-fantasma btn-icono" asp-action="Ver" asp-route-id="@u.Id" title="Consultar">@Ayudas.Icono("ver")</a>
+                            @if (Auth.Puede("usuarios", "editar"))
+                            {
+                                <a class="btn btn-fantasma btn-icono" asp-action="Editar" asp-route-id="@u.Id" title="Editar">@Ayudas.Icono("editar")</a>
+                                <form method="post" asp-action="Estado" asp-route-id="@u.Id" data-confirmar="@(u.Activo ? "¿Desactivar este usuario? Ya no podrá iniciar sesión." : "¿Activar este usuario?")">
+                                    <button class="btn btn-fantasma btn-icono" type="submit" title="@(u.Activo ? "Desactivar" : "Activar")">@Ayudas.Icono("encender")</button>
+                                </form>
+                            }
+                            @if (Auth.Puede("usuarios", "eliminar"))
+                            {
+                                <form method="post" asp-action="Eliminar" asp-route-id="@u.Id" data-confirmar="¿Eliminar definitivamente este usuario? Solo es posible si no tiene actividad.">
+                                    <button class="btn btn-fantasma btn-icono texto-peligro" type="submit" title="Eliminar">@Ayudas.Icono("basura")</button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+            @if (Model.Usuarios.Count == 0)
+            {
+                <tr><td colspan="6"><div class="vacio">@Ayudas.Icono("usuarios")<p>No se encontraron usuarios con esos filtros.</p></div></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>

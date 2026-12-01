@@ -1,0 +1,62 @@
+@model CierreIndexVM
+<div class="rejilla rejilla-lateral">
+    <section class="tarjeta">
+        <div class="tarjeta-cabecera"><div><h2>Períodos contables</h2></div></div>
+        <div class="tabla-contenedor">
+            <table class="tabla">
+                <thead><tr><th>Período</th><th class="num">Asientos</th><th>Estado</th><th>Integridad</th><th>Autorizado por</th><th class="acciones-col">Acciones</th></tr></thead>
+                <tbody>
+                @foreach (var p in Model.Periodos)
+                {
+                    <tr>
+                        <td class="celda-principal"><strong>@p.Nombre</strong><span>@Ayudas.Fecha(p.FechaInicio) – @Ayudas.Fecha(p.FechaFin)</span></td>
+                        <td class="num">@p.TotalAsientos</td>
+                        <td>@if (p.Estado == "AUTORIZADO") { <span class="insignia insignia-info">Autorizado</span> } else { <span class="insignia insignia-gris">Abierto</span> }</td>
+                        <td>@Ayudas.InsigniaIntegridad(p.Integridad)</td>
+                        <td class="celda-principal">@if (p.CierreVigente != null) { <strong style="font-weight:500;">@p.CierreVigente.AutorizadoPorNombre</strong><span>@Ayudas.FechaHora(p.CierreVigente.FechaAutorizacion)</span> } else { <span>—</span> }</td>
+                        <td class="acciones-col">
+                            <div class="grupo-acciones">
+                                <a class="btn btn-secundario btn-sm" asp-action="Detalle" asp-route-id="@p.Id">Verificar</a>
+                                @if (Model.PuedeAutorizar && p.Integridad != "VALIDO")
+                                {
+                                    <a class="btn btn-exito btn-sm" asp-action="Autorizar" asp-route-id="@p.Id">@(p.Integridad == "ALTERADO" ? "Reautorizar" : "Autorizar")</a>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Periodos.Count == 0)
+                {
+                    <tr><td colspan="6"><div class="vacio">@Ayudas.Icono("calendario")<p>Aún no hay períodos.</p></div></td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    @if (Auth.Puede("cierre", "crear"))
+    {
+        <form class="tarjeta" method="post" asp-action="GuardarPeriodo" novalidate>
+            <div class="tarjeta-cabecera"><div><h2>Nuevo período</h2></div></div>
+            <div class="tarjeta-cuerpo">
+                <div class="formulario">
+                    <div class="campo">
+                        <label for="nombre">Nombre <span class="requerido">*</span></label>
+                        <input class="control@(Ayudas.TieneError("nombre"))" id="nombre" name="nombre" maxlength="60" value="@Ayudas.Old("nombre")" placeholder="Ej.: Enero 2027">
+                        @Ayudas.ErrorCampo("nombre")
+                    </div>
+                    <div class="campo col-6">
+                        <label for="fecha_inicio">Desde <span class="requerido">*</span></label>
+                        <input class="control@(Ayudas.TieneError("fecha_inicio"))" type="date" id="fecha_inicio" name="fecha_inicio" value="@Ayudas.Old("fecha_inicio")">
+                        @Ayudas.ErrorCampo("fecha_inicio")
+                    </div>
+                    <div class="campo col-6">
+                        <label for="fecha_fin">Hasta <span class="requerido">*</span></label>
+                        <input class="control@(Ayudas.TieneError("fecha_fin"))" type="date" id="fecha_fin" name="fecha_fin" value="@Ayudas.Old("fecha_fin")">
+                        @Ayudas.ErrorCampo("fecha_fin")
+                    </div>
+                </div>
+            </div>
+            <div class="tarjeta-pie"><button class="btn btn-primario" type="submit">Crear período</button></div>
+        </form>
+    }
+</div>

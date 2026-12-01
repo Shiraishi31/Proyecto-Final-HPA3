@@ -1,0 +1,10 @@
+# Archivos que genera Visual Studio / .NET
+bin/
+obj/
+.vs/
+*.user
+
+# Datos generados al usar el sistema
+SistemaFinanciero/storage/logs/*.log
+SistemaFinanciero/storage/certs/*.key
+SistemaFinanciero/storage/certs/*.crt

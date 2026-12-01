@@ -1,0 +1,77 @@
+@model Paginado<Asiento>
+@{
+    var f = Model.Filtros;
+}
+<section class="tarjeta">
+    <div class="tarjeta-cabecera">
+        <div>
+            <h2>Transacciones del Diario General</h2>
+        </div>
+        <div class="acciones">
+            @if (Auth.Puede("diario", "crear"))
+            {
+                <a class="btn btn-primario" asp-action="Crear">Nuevo asiento</a>
+            }
+        </div>
+    </div>
+    <form class="filtros" method="get" asp-action="Index">
+        <div class="campo campo-buscar">
+            <label for="buscar">Buscar</label>
+            <div class="control-con-icono">@Ayudas.Icono("buscar", "icono-sm")
+                <input class="control" id="buscar" name="buscar" value="@f["buscar"]" placeholder="N.º, concepto o referencia">
+            </div>
+        </div>
+        <div class="campo">
+            <label for="desde">Desde</label>
+            <input class="control" type="date" id="desde" name="desde" value="@f["desde"]">
+        </div>
+        <div class="campo">
+            <label for="hasta">Hasta</label>
+            <input class="control" type="date" id="hasta" name="hasta" value="@f["hasta"]">
+        </div>
+        <div class="campo">
+            <label for="estado">Estado</label>
+            <select class="control" id="estado" name="estado">
+                <option value="">Todos</option>
+                <option value="REGISTRADO" selected="@(f["estado"] == "REGISTRADO")">Registrados</option>
+                <option value="ANULADO" selected="@(f["estado"] == "ANULADO")">Anulados</option>
+            </select>
+        </div>
+        <button class="btn btn-secundario" type="submit">Filtrar</button>
+    </form>
+    <div class="tabla-contenedor">
+        <table class="tabla">
+            <thead>
+            <tr><th>N.º</th><th>Fecha</th><th>Concepto</th><th>Referencia</th><th class="num">Monto</th><th>Registrado por</th><th>Estado</th><th class="acciones-col">Acciones</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var a in Model.Items)
+            {
+                <tr class="@(a.Anulado ? "fila-anulada" : "")">
+                    <td><strong>@a.Numero</strong></td>
+                    <td>@Ayudas.Fecha(a.Fecha)</td>
+                    <td>@a.Concepto</td>
+                    <td>@(a.Referencia ?? "—")</td>
+                    <td class="num">@Ayudas.Monto(a.TotalDebe)</td>
+                    <td class="celda-principal sin-tachar"><strong style="font-weight:500;">@a.RegistradoPor</strong><span>@Ayudas.FechaHora(a.CreatedAt)</span></td>
+                    <td class="sin-tachar">@if (a.Anulado) { <span class="insignia insignia-peligro">Anulado</span> } else { <span class="insignia insignia-exito">Registrado</span> }</td>
+                    <td class="acciones-col sin-tachar">
+                        <div class="grupo-acciones">
+                            <a class="btn btn-fantasma btn-icono" asp-action="Ver" asp-route-id="@a.Id" title="Ver">@Ayudas.Icono("ver")</a>
+                            @if (!a.Anulado && Auth.Puede("diario", "editar"))
+                            {
+                                <a class="btn btn-fantasma btn-icono" asp-action="Editar" asp-route-id="@a.Id" title="Editar">@Ayudas.Icono("editar")</a>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="8"><div class="vacio">@Ayudas.Icono("diario")<p>No hay asientos con esos filtros.</p></div></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    @Ayudas.Paginacion(Model.Pagina, Model.Paginas, Model.Total, f)
+</section>

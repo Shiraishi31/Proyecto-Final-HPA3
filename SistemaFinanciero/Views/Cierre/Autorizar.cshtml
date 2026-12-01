@@ -1,0 +1,63 @@
+@model CierreAutorizarVM
+@{
+    var b = Model.Resumen.Balance;
+    var r = Model.Resumen.Resultados;
+    var puedeFirmar = Model.PuedeAutorizar && b.Cuadra && Model.Resumen.Registrados > 0 && Model.Verificacion.Estado != "VALIDO";
+}
+@if (!Model.PuedeAutorizar)
+{
+    <div class="alerta alerta-aviso">@Ayudas.Icono("escudo-alerta")
+        <div><strong>Solo el @Model.RolAutorizador puede autorizar.</strong> Puede revisar el resumen, pero la firma digital la realiza un usuario con ese rol.</div>
+    </div>
+}
+else if (Model.Verificacion.Estado == "ALTERADO")
+{
+    <div class="alerta alerta-error">@Ayudas.Icono("alerta")
+        <div><strong>Reautorización.</strong> Los datos cambiaron desde la última firma. Revise los cambios en
+            <a asp-action="Detalle" asp-route-id="@Model.Periodo.Id">Verificar</a> antes de volver a firmar.</div>
+    </div>
+}
+<div class="rejilla rejilla-3">
+    <section class="tarjeta kpi">
+        <div>
+            <div class="kpi-etiqueta">Diario General</div>
+            <div class="kpi-valor">@Model.Resumen.Registrados asientos</div>
+            <div class="kpi-detalle">Movimiento total B/. @Dinero.Formatear(Model.Resumen.TotalMovimiento) · @Model.Resumen.Anulados anulados</div>
+        </div>
+    </section>
+    <section class="tarjeta kpi">
+        <div>
+            <div class="kpi-etiqueta">Estado de Resultados</div>
+            <div class="kpi-valor">B/. @Dinero.Formatear(r.UtilidadNeta, true)</div>
+            <div class="kpi-detalle">@(r.UtilidadNeta >= 0 ? "Utilidad" : "Pérdida") neta · Ingresos @Dinero.Formatear(r.Ingresos)</div>
+        </div>
+    </section>
+    <section class="tarjeta kpi">
+        <div>
+            <div class="kpi-etiqueta">Balance General</div>
+            <div class="kpi-valor">B/. @Dinero.Formatear(b.TotalActivo)</div>
+            <div class="kpi-detalle">@(b.Cuadra ? "Activo = Pasivo + Patrimonio ✔" : $"NO cuadra: diferencia {Dinero.Formatear(b.Diferencia)}")</div>
+        </div>
+    </section>
+</div>
+<div class="formulario-solo" style="margin-top:1.25rem;">
+    <form class="tarjeta" method="post" asp-action="Confirmar" asp-route-id="@Model.Periodo.Id" novalidate data-confirmar="¿Firmar digitalmente los tres informes de @Model.Periodo.Nombre?">
+        <div class="tarjeta-cabecera"><div><h2>Firma del cierre</h2><p>Período @Model.Periodo.Nombre (@Ayudas.Fecha(Model.Periodo.FechaInicio) – @Ayudas.Fecha(Model.Periodo.FechaFin))</p></div></div>
+        <div class="tarjeta-cuerpo">
+            <label class="casilla@(Ayudas.TieneError("declaracion"))" style="padding:.9rem;border:1px solid var(--gris-300);border-radius:8px;background:var(--gris-50);">
+                <input type="checkbox" name="declaracion" value="1" disabled="@(!puedeFirmar)">
+                <span>@Model.Declaracion</span>
+            </label>
+            @Ayudas.ErrorCampo("declaracion")
+            <div class="campo" style="margin-top:1rem;max-width:360px;">
+                <label for="contrasena">Su contraseña <span class="requerido">*</span></label>
+                <input class="control@(Ayudas.TieneError("contrasena"))" type="password" id="contrasena" name="contrasena" autocomplete="current-password" disabled="@(!puedeFirmar)">
+                @Ayudas.ErrorCampo("contrasena")
+            </div>
+        </div>
+        <div class="tarjeta-pie">
+            <a class="btn btn-secundario" asp-action="Index">Cancelar</a>
+            <button class="btn btn-exito" type="submit" style="margin-left:auto;" disabled="@(!puedeFirmar)">Firmar y autorizar</button>
+        </div>
+    </form>
+</div>

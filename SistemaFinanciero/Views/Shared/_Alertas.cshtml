@@ -1,0 +1,12 @@
+@{
+    var iconos = new Dictionary<string, string> { ["exito"] = "check", ["error"] = "alerta", ["aviso"] = "escudo-alerta", ["info"] = "info" };
+}
+@foreach (var (tipo, texto) in Sesion.Mensajes())
+{
+    var clase = iconos.ContainsKey(tipo) ? tipo : "info";
+    <div class="alerta alerta-@clase" role="@(clase == "error" ? "alert" : "status")">
+        @Ayudas.Icono(iconos[clase])
+        <div>@foreach (var linea in texto.Split('\n')) { @linea<br> }</div>
+        <button type="button" class="alerta-cerrar" data-cerrar-alerta aria-label="Cerrar">×</button>
+    </div>
+}

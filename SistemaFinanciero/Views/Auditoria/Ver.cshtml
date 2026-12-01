@@ -1,0 +1,96 @@
+@model RegistroAuditoria
+@using System.Text.Json.Nodes
+@{
+    var r = Model;
+    // Convierte el JSON en una lista plana "campo -> valor" para comparar antes y después
+    Dictionary<string, string?> Aplanar(JsonNode? nodo, string prefijo = "")
+    {
+        var salida = new Dictionary<string, string?>();
+        IEnumerable<(string, JsonNode?)> hijos = nodo switch
+        {
+            JsonObject o => o.Select(p => (p.Key, p.Value)),
+            JsonArray a => a.Select((v, i) => (i.ToString(), v)),
+            _ => Array.Empty<(string, JsonNode?)>()
+        };
+        foreach (var (clave, valor) in hijos)
+        {
+            var ruta = prefijo == "" ? clave : $"{prefijo}.{clave}";
+            if (valor is JsonObject or JsonArray)
+                foreach (var (k, v) in Aplanar(valor, ruta)) salida.TryAdd(k, v);
+            else
+                salida[ruta] = valor?.ToString();
+        }
+        return salida;
+    }
+    var a = Aplanar(r.Antes);
+    var d = Aplanar(r.Despues);
+    var campos = a.Keys.Concat(d.Keys).Distinct().ToList();
+}
+<div class="rejilla rejilla-lateral">
+    <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+            <div><h2>Evento #@r.Id @Ayudas.InsigniaAccion(r.Action)</h2><p>Tabla <code>@r.TableName</code> · registro @(r.RecordId ?? "—")</p></div>
+            <div class="acciones"><a class="btn btn-secundario btn-sm" href="javascript:history.back()">Volver</a></div>
+        </div>
+        <div class="tarjeta-cuerpo">
+            <dl class="lista-definicion">
+                <dt>¿Quién?</dt><dd>@if (r.UsuarioNombre != null) { @($"{r.UsuarioNombre} (@{r.UsuarioLogin})") } else { <span class="texto-suave">Sin sesión iniciada</span> }</dd>
+                <dt>¿Cuándo?</dt><dd>@r.CreatedAt.ToString("dd/MM/yyyy HH:mm:ss") <span class="texto-suave">(@r.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss.fff"))</span></dd>
+                <dt>¿Desde dónde?</dt><dd>IP @r.IpAddress<br><span class="texto-suave" style="font-size:.8rem;">@r.UserAgent</span></dd>
+                <dt>¿Qué hizo?</dt><dd>@r.Action sobre @r.TableName</dd>
+            </dl>
+        </div>
+    </section>
+    <section class="tarjeta">
+        <div class="tarjeta-cabecera"><div><h2>Historial del registro</h2></div></div>
+        <div class="tarjeta-cuerpo">
+            @if (r.Historial.Count > 0)
+            {
+                <ul class="linea-tiempo">
+                    @foreach (var h in r.Historial)
+                    {
+                        <li>@if (h.Id == r.Id) { <b>@Ayudas.InsigniaAccion(h.Action) @(h.UsuarioNombre ?? "sistema")</b> } else { @Ayudas.InsigniaAccion(h.Action) @(" " + (h.UsuarioNombre ?? "sistema")) }
+                            <time>@Ayudas.FechaHora(h.CreatedAt) · <a asp-action="Ver" asp-route-id="@h.Id">#@h.Id</a></time></li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="texto-suave">Sin otros eventos.</p>
+            }
+        </div>
+    </section>
+</div>
+@if (campos.Count > 0)
+{
+    <section class="tarjeta" style="margin-top:1.25rem;">
+        <div class="tarjeta-cabecera"><div><h2>¿Cómo cambió?</h2></div></div>
+        <div class="tabla-contenedor">
+            <table class="tabla tabla-compacta tabla-cambios">
+                <thead><tr><th>Campo</th><th>Antes</th><th>Después</th></tr></thead>
+                <tbody>
+                @foreach (var c in campos)
+                {
+                    var va = a.GetValueOrDefault(c);
+                    var vd = d.GetValueOrDefault(c);
+                    var cambio = va != vd;
+                    <tr>
+                        <td><code>@c</code></td>
+                        <td class="@(cambio && r.Antes != null ? "antes" : "")">@if (va == null) { <span class="texto-suave">—</span> } else { @va }</td>
+                        <td class="@(cambio && r.Despues != null ? "despues" : "")">@if (vd == null) { <span class="texto-suave">—</span> } else { @vd }</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="tarjeta" style="margin-top:1.25rem;">
+        <div class="tarjeta-cabecera"><div><h2>JSON almacenado</h2></div></div>
+        <div class="tarjeta-cuerpo">
+            <div class="json-comparacion">
+                <div><div class="etiqueta-campo" style="margin-bottom:.4rem;">old_values</div><pre class="json-bloque">@(r.OldValues == null ? "null" : SistemaFinanciero.Core.Json.Ordenado(r.OldValues))</pre></div>
+                <div><div class="etiqueta-campo" style="margin-bottom:.4rem;">new_values</div><pre class="json-bloque">@(r.NewValues == null ? "null" : SistemaFinanciero.Core.Json.Ordenado(r.NewValues))</pre></div>
+            </div>
+        </div>
+    </section>
+}

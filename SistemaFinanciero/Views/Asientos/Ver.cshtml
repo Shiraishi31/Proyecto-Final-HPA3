@@ -1,0 +1,84 @@
+@model AsientoVerVM
+@{
+    var a = Model.Asiento;
+}
+@if (a.Anulado)
+{
+    <div class="alerta alerta-error">@Ayudas.Icono("anular")
+        <div><strong>Asiento anulado</strong>
+            Anulado por @a.AnuladoPorNombre el @Ayudas.FechaHora(a.AnuladoAt).
+            Motivo: @a.MotivoAnulacion. No se toma en cuenta en los informes.</div>
+    </div>
+}
+<div class="rejilla rejilla-lateral">
+    <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+            <div>
+                <h2>Asiento N.º @a.Numero · @Ayudas.Fecha(a.Fecha)</h2>
+                <p>@a.Concepto@(a.Referencia != null ? $" · Ref. {a.Referencia}" : "")</p>
+            </div>
+            <div class="acciones">
+                <a class="btn btn-secundario btn-sm" asp-action="Index">Volver</a>
+                @if (!a.Anulado && Auth.Puede("diario", "editar"))
+                {
+                    <a class="btn btn-primario btn-sm" asp-action="Editar" asp-route-id="@a.Id">Editar</a>
+                }
+            </div>
+        </div>
+        <div class="tabla-contenedor">
+            <table class="tabla @(a.Anulado ? "texto-suave" : "")">
+                <thead><tr><th>#</th><th>Cuenta</th><th>Descripción</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead>
+                <tbody>
+                @foreach (var l in a.Lineas)
+                {
+                    <tr>
+                        <td>@l.Linea</td>
+                        <td><code>@l.CuentaCodigo</code> @l.CuentaNombre</td>
+                        <td>@l.Descripcion</td>
+                        <td class="num">@(l.Debe > 0 ? Ayudas.Monto(l.Debe) : "")</td>
+                        <td class="num">@(l.Haber > 0 ? Ayudas.Monto(l.Haber) : "")</td>
+                    </tr>
+                }
+                </tbody>
+                <tfoot><tr><td colspan="3">Totales</td><td class="num">@Ayudas.Monto(a.TotalDebe)</td><td class="num">@Ayudas.Monto(a.TotalHaber)</td></tr></tfoot>
+            </table>
+        </div>
+    </section>
+    <div>
+        <section class="tarjeta">
+            <div class="tarjeta-cabecera"><div><h2>Trazabilidad</h2></div></div>
+            <div class="tarjeta-cuerpo">
+                <dl class="lista-definicion" style="grid-template-columns:105px 1fr;">
+                    <dt>Estado</dt><dd>@if (a.Anulado) { <span class="insignia insignia-peligro">Anulado</span> } else { <span class="insignia insignia-exito">Registrado</span> }</dd>
+                    <dt>Registrado</dt><dd>@a.RegistradoPor<br><span class="texto-suave">@Ayudas.FechaHora(a.CreatedAt)</span></dd>
+                    <dt>Modificado</dt><dd>@if (a.ModificadoPor != null) { @a.ModificadoPor<br><span class="texto-suave">@Ayudas.FechaHora(a.UpdatedAt)</span> } else { <text>—</text> }</dd>
+                </dl>
+                @if (Model.Historial.Count > 0)
+                {
+                    <h3 style="margin:1.25rem 0 .75rem;font-size:.9rem;">Historial (bitácora)</h3>
+                    <ul class="linea-tiempo">
+                        @foreach (var h in Model.Historial)
+                        {
+                            <li>@Ayudas.InsigniaAccion(h.Action) por @(h.UsuarioNombre ?? "sistema")
+                                <time>@Ayudas.FechaHora(h.CreatedAt)@if (Auth.Puede("auditoria")) {<text> · </text><a asp-controller="Auditoria" asp-action="Ver" asp-route-id="@h.Id">ver cambios</a>}</time></li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+        @if (!a.Anulado && Auth.Puede("diario", "eliminar"))
+        {
+            <form class="tarjeta" method="post" asp-action="Anular" asp-route-id="@a.Id" data-confirmar="¿Anular el asiento N.º @a.Numero? Esta acción no se puede revertir.">
+                <div class="tarjeta-cabecera"><div><h2>Anular asiento</h2></div></div>
+                <div class="tarjeta-cuerpo">
+                    <div class="campo">
+                        <label for="motivo">Motivo de la anulación <span class="requerido">*</span></label>
+                        <textarea class="control@(Ayudas.TieneError("motivo"))" id="motivo" name="motivo" maxlength="255" placeholder="Explique por qué se anula (mínimo 10 caracteres)">@Ayudas.Old("motivo")</textarea>
+                        @Ayudas.ErrorCampo("motivo")
+                    </div>
+                </div>
+                <div class="tarjeta-pie"><button class="btn btn-peligro" type="submit">Anular asiento</button></div>
+            </form>
+        }
+    </div>
+</div>
